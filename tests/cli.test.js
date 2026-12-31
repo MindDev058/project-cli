@@ -53,6 +53,26 @@ test('map voegt de huidige directory automatisch toe', async (t) => {
   assert.equal(config.projects[0].path, projectDir);
 });
 
+test('register werkt niet-interactief, is idempotent en bewaart metadata', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'projecten-register-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const projectDir = path.join(dir, 'project met spaties');
+  await fs.mkdir(projectDir);
+  const env = { ...process.env, XDG_CONFIG_HOME: path.join(dir, 'config') };
+  const args = [cli, 'register', '--name', 'Mijn app', '--path', projectDir, '--category', 'Web'];
+  const first = JSON.parse((await exec(process.execPath, args, { env })).stdout);
+  assert.equal(first.status, 'added');
+  const second = JSON.parse((await exec(process.execPath, args, { env })).stdout);
+  assert.equal(second.status, 'already_registered');
+  assert.equal(second.id, first.id);
+  const config = JSON.parse(await fs.readFile(path.join(env.XDG_CONFIG_HOME, 'projecten', 'projects.json'), 'utf8'));
+  assert.equal(config.projects.length, 1);
+  assert.equal(config.projects[0].category, 'Web');
+  assert.equal(config.projects[0].description, '');
+  const other = path.join(dir, 'other'); await fs.mkdir(other);
+  await assert.rejects(exec(process.execPath, [cli, 'register', '--name', 'MIJN APP', '--path', other], { env }), /ander pad/);
+});
+
 test('open zonder projectnaam wordt geweigerd', async (t) => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'projecten-open-empty-'));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));

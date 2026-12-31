@@ -12,6 +12,7 @@ import { doctorCommand } from './commands/doctor.js';
 import { recentCommand } from './commands/recent.js';
 import { hubCommand } from './commands/hub.js';
 import { writeSync } from 'node:fs';
+import { validateDirectory } from './utils/paths.js';
 
 export async function run(argv, rootDir) {
   const selectPathFd = argv.includes('--select-path-fd=3');
@@ -43,6 +44,24 @@ export async function run(argv, rootDir) {
     await updateFromGitHub(rootDir, {
       confirmUpdate: () => confirm({ message: 'Nu downloaden en installeren?', default: false })
     });
+    return 0;
+  }
+
+  if (command === 'register') {
+    const options = {};
+    for (let i = 1; i < args.length; i += 2) {
+      const key = args[i];
+      if (!['--name', '--path', '--category'].includes(key) || args[i + 1] === undefined || options[key] !== undefined) {
+        throw new Error('Gebruik: projecten register --name <naam> --path <pad> [--category <categorie>]');
+      }
+      options[key] = args[i + 1];
+    }
+    const name = String(options['--name'] || '').trim();
+    const category = String(options['--category'] || '').trim();
+    if (!name || /[\u0000-\u001f\u007f]/.test(name + category)) throw new Error('Ongeldige projectnaam of categorie.');
+    const projectPath = await validateDirectory(options['--path']);
+    const result = await store.register({ name, path: projectPath, category });
+    console.log(JSON.stringify({ status: result.status, id: result.project.id, path: result.project.path }));
     return 0;
   }
 
@@ -135,6 +154,7 @@ Gebruik:
   projecten menu         Hoofdmenu met alle functies
   projecten add         Project toevoegen
   projecten map         Huidige directory als project toevoegen
+  projecten register --name <naam> --path <pad> [--category <categorie>]  Niet-interactief registreren
   projecten favorite <naam> Favoriet aan/uit zetten
   projecten recent      Recent geopende projecten tonen
   projecten list        Alle projecten tonen

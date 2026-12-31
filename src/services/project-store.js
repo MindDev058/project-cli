@@ -153,6 +153,25 @@ export class ProjectStore {
     });
   }
 
+  // Idempotente integratie-ingang: controle en schrijven onder dezelfde lock.
+  async register(project) {
+    return this.withLock(async () => {
+      const config = await this.load();
+      const existing = config.projects.find((item) => item.path === project.path);
+      if (existing) return { status: 'already_registered', project: existing };
+      if (config.projects.some((item) => item.name.toLocaleLowerCase() === project.name.trim().toLocaleLowerCase())) {
+        const error = new Error('Deze projectnaam is al geregistreerd voor een ander pad.');
+        error.code = 'NAME_CONFLICT';
+        throw error;
+      }
+      const now = new Date().toISOString();
+      const entry = { id: crypto.randomUUID(), name: project.name, path: project.path, description: '', category: project.category || '', createdAt: now, updatedAt: now };
+      config.projects.push(entry);
+      await this.writeConfig(validateConfig(config), true);
+      return { status: 'added', project: entry };
+    });
+  }
+
   async update(id, changes) {
     return this.withLock(async () => {
       const config = await this.load();

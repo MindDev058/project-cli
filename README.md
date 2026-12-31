@@ -81,6 +81,16 @@ In het interactieve menu kun je direct typen om op projectnaam, pad, categorie o
 
 `projecten doctor` controleert de Node.js-versie, de configuratie, geregistreerde projectmappen en de shellintegratie. Een ontbrekende projectmap wordt gemeld, maar niet automatisch uit de registratie verwijderd.
 
+### Niet-interactief registreren
+
+Voor integraties zoals MindGit:
+
+```bash
+projecten register --name "Mijn project" --path "/pad/naar/mijn project" --category "Web"
+```
+
+Het pad moet al bestaan. De categorie is optioneel en de beschrijving blijft leeg. Het commando gebruikt de projectenlijst van de uitvoerende systeemgebruiker en respecteert `XDG_CONFIG_HOME`. Bij succes wordt JSON met status `added` of `already_registered` naar stdout geschreven. Bij fouten volgt JSON op stderr en een niet-nul exitcode. Een gelijk pad wordt niet overschreven; een bestaande naam voor een ander pad is een conflict. Registratie gebruikt dezelfde lock en back-ups als de rest van Projecten CLI.
+
 ## Updates
 
 De geïnstalleerde versie staat in `package.json`. Bij interactief CLI-gebruik controleert Projecten maximaal eens per 24 uur de `master`-branch op GitHub; een netwerkfout blokkeert de CLI niet. Wanneer een nieuwere versie beschikbaar is, verschijnt een melding. Voer `projecten update` uit om de versie direct te controleren en na bevestiging met `git pull --ff-only` en `npm install` bij te werken.

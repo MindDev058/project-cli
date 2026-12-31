@@ -10,6 +10,7 @@ try {
   process.exitCode = status || 0;
 } catch (error) {
   if (error?.name === 'ExitPromptError') console.error('\nAfgebroken.');
+  else if (process.argv[2] === 'register') console.error(JSON.stringify({ status: 'error', code: error?.code || 'REGISTRATION_FAILED', error: error?.message || 'Onbekende fout' }));
   else console.error(`✗ ${error?.message || error}`);
   process.exitCode = 1;
 }
