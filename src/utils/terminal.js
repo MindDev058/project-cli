@@ -6,3 +6,15 @@ export function formatStatus(message, type = 'info') {
   const symbol = type === 'error' ? '✗' : type === 'success' ? '✓' : '•';
   return `${symbol} ${message}`;
 }
+
+export function formatError(message) {
+  return `✗ ${message}`;
+}
+
+export function formatSuccess(message) {
+  return `✓ ${message}`;
+}
+
+export function formatInfo(message) {
+  return `• ${message}`;
+}

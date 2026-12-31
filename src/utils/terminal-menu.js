@@ -10,6 +10,7 @@ export function chooseTerminalItem({ title, subtitle = '', stats = '', items, fo
     const output = process.stdout;
     const color = supportsColor(output);
     const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+    const dim = (text) => paint('2', text);
     let query = '';
     let index = 0;
     let finished = false;
@@ -33,7 +34,7 @@ export function chooseTerminalItem({ title, subtitle = '', stats = '', items, fo
       const matches = filteredItems();
       index = matches.length ? Math.min(index, matches.length - 1) : 0;
       const columns = output.columns || process.stderr.columns || 80;
-      const width = Math.max(38, Math.min(108, columns - 2));
+      const width = Math.max(38, Math.min(110, columns - 2));
       const inner = width - 4;
       const rows = output.rows || process.stderr.rows || 24;
       const visibleCount = Math.max(1, rows - 16);
@@ -42,31 +43,34 @@ export function chooseTerminalItem({ title, subtitle = '', stats = '', items, fo
       const border = (text) => paint('2;36', text);
       const row = (text) => `${border('│')} ${padVisible(text, inner, color)} ${border('│')}`;
       const rule = `├${'─'.repeat(width - 2)}┤`;
+      const topBorder = paint('2;36', `╭${'─'.repeat(width - 2)}╮`);
+      const bottomBorder = paint('2;36', `╰${'─'.repeat(width - 2)}╯`);
       const lines = [
         '\x1b[2J\x1b[H',
-        paint('2;36', `╭${'─'.repeat(width - 2)}╮`),
+        topBorder,
         row(`${paint('1;36', '◆')} ${paint('1;37', title)} ${paint('2', '· PROJECTEN WORKSPACE')}`),
-        row(paint('2', truncate(subtitle, inner))),
+        row(dim(truncate(subtitle, inner))),
         paint('2;36', rule),
-        row(stats ? paint('1;33', truncate(stats, inner)) : paint('2', `${items.length} opties beschikbaar`)),
-        row(`${paint('1;36', '⌕')} ${query ? `Filter: ${sanitize(query)}` : paint('2', 'Typ om te filteren op naam of omschrijving')}`),
+        row(stats ? paint('1;33', truncate(stats, inner)) : dim(`${items.length} opties beschikbaar`)),
+        row(`${paint('1;36', '⌕')} ${query ? paint('1;37', `Filter: ${sanitize(query)}`) : dim('Typ om te filteren op naam of omschrijving')}`),
         paint('2;36', rule)
       ];
 
       if (!matches.length) {
         lines.push(row(paint('2', 'Geen passende opties. Pas je zoekterm aan.')));
       } else {
-        if (start > 0) lines.push(row(paint('2', `↑ ${start} eerdere opties`)));
+        if (start > 0) lines.push(row(dim(`↑ ${start} eerdere opties`)));
         for (let visibleIndex = 0; visibleIndex < visible.length; visibleIndex += 1) {
           const item = visible[visibleIndex];
           const selected = start + visibleIndex === index;
-          const marker = selected ? paint('1;36', '›') : ' ';
+          const marker = selected ? paint('1;36', '▸') : dim('·');
           const icon = item.icon ? `${paint(item.accent || '36', item.icon)} ` : '';
           const label = `${marker} ${icon}${sanitize(item.label)}`;
-          lines.push(row(selected ? paint('1;37', label) : label));
+          const rendered = selected ? paint('7;1;37', label) : label;
+          lines.push(row(rendered));
         }
         if (start + visible.length < matches.length) {
-          lines.push(row(paint('2', `↓ ${matches.length - start - visible.length} meer opties`)));
+          lines.push(row(dim(`↓ ${matches.length - start - visible.length} meer opties`)));
         }
       }
 
@@ -74,13 +78,13 @@ export function chooseTerminalItem({ title, subtitle = '', stats = '', items, fo
       const selectedItem = matches[index];
       if (selectedItem) {
         lines.push(row(paint('1;36', `GESELECTEERD  ${sanitize(selectedItem.label)}`)));
-        lines.push(row(paint('2', truncate(selectedItem.description || 'Druk op Enter om deze actie te openen.', inner))));
+        lines.push(row(dim(truncate(selectedItem.description || 'Druk op Enter om deze actie te openen.', inner))));
       } else {
-        lines.push(row(paint('2', 'Geen selectie')));
+        lines.push(row(dim('Geen selectie')));
       }
       lines.push(paint('2;36', rule));
       lines.push(row(`${paint('1;37', '↑/↓')} navigeren   ${paint('1;37', 'Enter')} kiezen   ${paint('1;37', 'Esc')} terug${footer ? `   ${paint('2', footer)}` : ''}`));
-      lines.push(paint('2;36', `╰${'─'.repeat(width - 2)}╯`));
+      lines.push(bottomBorder);
       output.write(lines.join('\r\n'));
     };
 

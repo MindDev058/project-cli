@@ -83,6 +83,7 @@ function rawMenu(projects, input = process.stdin, store = null) {
     const output = process.stderr;
     const color = supportsColor(output);
     const paint = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
+    const dim = (text) => paint('2', text);
     let index = 0;
     let query = '';
     let finished = false;
@@ -105,19 +106,22 @@ function rawMenu(projects, input = process.stdin, store = null) {
     const render = () => {
       const matches = matchingProjects();
       index = matches.length ? Math.min(index, matches.length - 1) : 0;
-      const width = Math.max(42, Math.min(108, (output.columns || process.stdout.columns || 80) - 2));
+      const width = Math.max(42, Math.min(110, (output.columns || process.stdout.columns || 80) - 2));
       const inner = width - 4;
       const border = (text) => paint('2;36', text);
       const row = (text) => `${border('│')} ${padVisible(text, inner, color)} ${border('│')}`;
       const rule = `├${'─'.repeat(width - 2)}┤`;
+      const topBorder = paint('2;36', `╭${'─'.repeat(width - 2)}╮`);
+      const bottomBorder = paint('2;36', `╰${'─'.repeat(width - 2)}╯`);
       const favoriteCount = projects.filter((project) => project.favorite).length;
       const recentCount = projects.filter((project) => project.lastOpenedAt).length;
       const narrow = width < 74;
+
       const lines = [
         '\x1b[2J\x1b[H',
-        paint('2;36', `╭${'─'.repeat(width - 2)}╮`),
+        topBorder,
         row(`${paint('1;36', '◆')} ${paint('1;37', 'PROJECTEN')} ${paint('2', '· WORKSPACE LAUNCHER')}`),
-        row(paint('2', 'Jouw projecten, direct binnen handbereik')),
+        row(dim('Jouw projecten, direct binnen handbereik')),
         paint('2;36', rule),
         row(`${paint('1;36', `${projects.length} PROJECTEN`)}   ${paint('1;33', `★ ${favoriteCount} FAVORIETEN`)}   ${paint('2', `◷ ${recentCount} RECENT`)}`),
         row(truncate(query ? `⌕ Filter: ${sanitizeTerminal(query)}` : narrow ? '⌕ Typ om te filteren' : '⌕ Typ om te zoeken op naam, pad, categorie of beschrijving', inner)),
@@ -132,7 +136,7 @@ function rawMenu(projects, input = process.stdin, store = null) {
         const visibleCount = Math.max(1, terminalRows - 16);
         const start = Math.max(0, Math.min(index - visibleCount + 1, matches.length - visibleCount));
         const visible = matches.slice(start, start + visibleCount);
-        if (start > 0) lines.push(row(paint('2', `↑ ${start} eerdere projecten`)));
+        if (start > 0) lines.push(row(dim(`↑ ${start} eerdere projecten`)));
         visible.forEach((project, visibleIndex) => {
           const projectIndex = start + visibleIndex;
           const selected = projectIndex === index;
@@ -141,35 +145,33 @@ function rawMenu(projects, input = process.stdin, store = null) {
           const name = sanitizeTerminal(project.name);
           const projectPath = sanitizeTerminal(project.path);
           const prefixWidth = project.favorite ? 4 : 2;
-          const nameWidth = Math.max(8, Math.min(inner - prefixWidth - 6, Math.floor(inner * 0.32)));
+          const nameWidth = Math.max(8, Math.min(inner - prefixWidth - 6, Math.floor(inner * 0.34)));
           const pathWidth = Math.max(4, inner - nameWidth - prefixWidth - 2);
-          const label = `${marker} ${favorite}${truncate(name, nameWidth)}  ${paint('2', truncate(projectPath, pathWidth))}`;
-          lines.push(`${border('│')} ${padVisible(selected ? paint('1;37', label) : label, inner, color)} ${border('│')}`);
+          const label = `${marker} ${favorite}${truncate(name, nameWidth)}  ${dim(truncate(projectPath, pathWidth))}`;
+          const rendered = selected ? paint('7;1;37', label) : label;
+          lines.push(`${border('│')} ${padVisible(rendered, inner, color)} ${border('│')}`);
         });
-        if (start + visible.length < matches.length) lines.push(row(paint('2', `↓ ${matches.length - start - visible.length} meer projecten`)));
+        if (start + visible.length < matches.length) lines.push(row(dim(`↓ ${matches.length - start - visible.length} meer projecten`)));
       }
 
-      lines.push(
-        paint('2;36', rule)
-      );
+      lines.push(paint('2;36', rule));
       const selectedProject = matches[index];
       if (selectedProject) {
-        const metadata = [selectedProject.category && `[${selectedProject.category}]`, selectedProject.description, selectedProject.lastOpenedAt && `recent ${relativeDate(selectedProject.lastOpenedAt)}`]
+        const categoryBadge = selectedProject.category ? `[${selectedProject.category}]` : '';
+        const metadata = [categoryBadge, selectedProject.description, selectedProject.lastOpenedAt && `recent ${relativeDate(selectedProject.lastOpenedAt)}`]
           .filter(Boolean).join(' · ');
-        lines.push(
-          row(paint('1;36', `GESELECTEERD  ${truncate(sanitizeTerminal(selectedProject.name), inner)}`)),
-          row(paint('2', truncate(sanitizeTerminal(selectedProject.path), inner))),
-          row(paint('2', truncate(metadata || 'Geen extra projectinformatie', inner)))
-        );
+        lines.push(row(paint('1;36', `GESELECTEERD  ${truncate(sanitizeTerminal(selectedProject.name), inner)}`)));
+        lines.push(row(dim(truncate(sanitizeTerminal(selectedProject.path), inner))));
+        lines.push(row(dim(truncate(metadata || 'Geen extra projectinformatie', inner))));
       } else {
-        lines.push(row(paint('2', 'Selecteer een project of pas de zoekterm aan.')));
+        lines.push(row(dim('Selecteer een project of pas de zoekterm aan.')));
       }
       lines.push(
         paint('2;36', rule),
         row(narrow
           ? '↑↓ nav  Enter open  Esc dicht  * fav'
           : `${paint('1;37', '↑/↓')} navigeren   ${paint('1;37', 'Enter')} openen   ${paint('1;37', 'Esc')} sluiten   ${paint('1;37', '*')} favoriet`),
-        paint('2;36', `╰${'─'.repeat(width - 2)}╯`)
+        bottomBorder
       );
       output.write(lines.join('\r\n'));
     };
